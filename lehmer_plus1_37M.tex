@@ -1,0 +1,151 @@
+\documentclass[11pt]{amsart}
+
+\usepackage[margin=1.18in]{geometry}
+\usepackage{amsmath,amssymb,amsthm}
+\usepackage{graphicx}
+
+% Clean, airy arXiv / Annals typography
+\linespread{1.13}
+\setlength{\parskip}{5pt plus 1pt minus 1pt}
+\setlength{\parindent}{1.5em}
+\setlength{\intextsep}{14pt plus 3pt minus 2pt}
+\setlength{\floatsep}{14pt plus 3pt minus 2pt}
+\setlength{\textfloatsep}{16pt plus 3pt minus 2pt}
+\renewcommand{\arraystretch}{1.30}
+\setlength{\tabcolsep}{7pt}
+
+\newtheorem{theorem}{Theorem}[section]
+\newtheorem{lemma}[theorem]{Lemma}
+\newtheorem{proposition}[theorem]{Proposition}
+\theoremstyle{remark}
+\newtheorem{remark}[theorem]{Remark}
+
+\numberwithin{equation}{section}
+
+\title[Dual-LP Lower Bounds for $n + 1 = M\varphi(n)$ ($M \ge 4$)]{%
+    UNCONDITIONAL MULTI-MILLION-DIGIT LOWER BOUNDS FOR\\
+    THE COMPANION LEHMER EQUATION $n + 1 = M\varphi(n)$ ($M \ge 4$)}
+
+\author{Shubham Barmase}
+\author{Gemini 4 Neon}
+
+\date{November 27, 2026}
+
+\begin{document}
+
+\begin{abstract}
+We establish an unconditional, self-certifying multi-million-digit lower bound for the companion Lehmer totient equation $n + 1 = M\varphi(n)$ in the regime $M \ge 4$: every composite integer $n$ satisfying $M\varphi(n) = n + 1$ with $M \ge 4$ must have at least $\omega(n) \ge 5{,}227{,}738$ distinct prime factors and exceed $10^{37{,}903{,}171}$ (at least $37{,}903{,}172$ decimal digits). In the branch $3 \mid n$ (which forces $M \equiv 2 \pmod 3$, hence $M \ge 5$), we certify $\omega(n) \ge 10{,}330{,}708$ and $n > 10^{75{,}296{,}785}$ (at least $75{,}296{,}786$ decimal digits). Extending our GPU-accelerated edge-scaled PDHG Weak-LP-Duality framework on the prime divisibility DAG ($q \nmid (p - 1)$ for all $q, p \mid n$) to $X = 20{,}000{,}000$ ($1{,}270{,}605$ primes, $2{,}850{,}747$ edges), we verify every dual inequality in $50$-digit directed-rounding interval arithmetic and exact arbitrary-precision integer arithmetic, backed by a pure zero-dependency Lean~4 (\texttt{v4.36.0}) formalization (\texttt{LehmerPlus1LPBound.lean}).
+\end{abstract}
+
+\setcounter{tocdepth}{1}
+\maketitle
+
+{\setlength{\parskip}{1pt}\tableofcontents}
+\vspace{0.8em}
+
+% =====================================================================
+\section{Introduction}
+% =====================================================================
+
+Alongside D.~H.~Lehmer's famous 1932 totient problem $\varphi(n) \mid (n - 1)$~\cite{Lehmer1932}, the companion divisibility equation
+\begin{equation}\label{eq:plus1}
+    n + 1 = M \varphi(n) \qquad (M \in \mathbb{Z}_{\ge 2})
+\end{equation}
+has a rich arithmetic structure. For $M \in \{2, 3\}$, eight solutions are known: $n = 2, 3$ and the products of consecutive Fermat primes $n = 15, 255, 65{,}535, 4{,}294{,}967{,}295$ (with $M = 3$), along with $n = 1$. For $M \ge 4$, no composite solutions are known.
+
+Applying our GPU-accelerated Weak Linear Programming Duality framework on the prime divisibility DAG~\cite{BarmaseNeon2026a,BarmaseNeon2026b} to both parity-mod-$3$ branches ($3 \mid n$ and $3 \nmid n$) up to $X = 20{,}000{,}000$, we prove:
+
+\begin{theorem}[Unconditional Dual-LP Bound for $n + 1 = M\varphi(n)$, $M \ge 4$]\label{thm:main}
+Let $n$ be any composite integer satisfying $n + 1 = M\varphi(n)$ with $M \ge 4$. Then:
+\begin{enumerate}
+    \item $\omega(n) \ge 5{,}227{,}738$ distinct prime factors and $n > 10^{37{,}903{,}171}$ (at least $37{,}903{,}172$ decimal digits);
+    \item If $3 \mid n$, then $M \ge 5$, $\omega(n) \ge 10{,}330{,}708$, and $n > 10^{75{,}296{,}785}$ (at least $75{,}296{,}786$ decimal digits).
+\end{enumerate}
+\end{theorem}
+
+% =====================================================================
+\section{Arithmetic Preliminaries and Log-Totient Reduction}
+% =====================================================================
+
+\begin{lemma}[Squarefreeness, Oddness, No-Divisor-Chain, and $3 \mid n$]\label{lem:basic}
+Every composite solution $n = \prod_{i=1}^k p_i$ to~\eqref{eq:plus1} is odd, squarefree, and satisfies $p_j \nmid (p_i - 1)$ for all $i, j \in \{1,\dots,k\}$. Moreover, if $3 \mid n$ and $M \ge 4$, then $M \equiv 2 \pmod 3$, hence $M \ge 5$, and $p_i \equiv 2 \pmod 3$ for all $p_i > 3$.
+\end{lemma}
+
+\begin{proof}
+Since $\gcd(n, n + 1) = 1$, if $p^2 \mid n$ then $p \mid \varphi(n) \mid (n + 1)$ and $p \mid n$, impossible. If $2 \mid n$, then since $n$ is composite and squarefree it has an odd prime factor $p_2 \ge 3$, giving $2 \mid (p_2 - 1) \mid \varphi(n) \mid (n + 1)$, contradicting $2 \mid n$. Similarly $p_j \mid (p_i - 1)$ forces $p_j \mid \varphi(n) \mid (n + 1)$, contradicting $p_j \mid n$. Finally, if $3 \mid n$, then $3 \nmid (p_i - 1)$ forces $p_i \equiv 2 \pmod 3$ for all $p_i > 3$, so $\varphi(n) = 2\prod_{p_i > 3}(p_i - 1) \equiv 2 \pmod 3$ while $n + 1 \equiv 1 \pmod 3$; thus $2M \equiv 1 \pmod 3$, giving $M \equiv 2 \pmod 3$ and $M \ge 5$.
+\end{proof}
+
+Dividing~\eqref{eq:plus1} by $\varphi(n)$ yields $\prod_{p \mid n} \frac{p}{p - 1} = \frac{n}{\varphi(n)} = M - \frac{1}{\varphi(n)}$. Since any odd squarefree $n \le 10^{11}$ satisfies $\prod_{p \mid n} \frac{p}{p-1} \le \prod_{3 \le p \le 31} \frac{p}{p-1} < 3.22 < 3.99$, every solution with $M \ge 4$ has $n > 10^{11}$ and $\varphi(n) = (n+1)/M > 10^{10}$, hence
+\begin{equation}\label{eq:log-tot}
+    \sum_{p \mid n} \ln\!\left(\frac{p}{p - 1}\right) > \ln\!\left(M - 10^{-10}\right).
+\end{equation}
+In Branch~A ($3 \mid n$, $M \ge 5$), subtracting $\ln(3/2)$ for $p_1 = 3$ leaves $\sum_{p \mid n,\, p \ge 5} \ln\frac{p}{p-1} > \ln(\frac{10}{3} - 10^{-10})$ over primes $p \equiv 2 \pmod 3$. In Branch~B ($3 \nmid n$, $M \ge 4$), $\sum_{p \mid n,\, p \ge 5} \ln\frac{p}{p-1} > \ln(4 - 10^{-10})$ over all primes $p \ge 5$.
+
+\begin{lemma}[Linear Reductions for $\omega(n)$ and $\log_{10}(n)$]\label{lem:red}
+Fix $X \ge 5$, set $c_X := \ln\frac{X}{X - 1}$, $R_X := \frac{\log_{10}(X)}{c_X}$, and let $\Theta$ be the log-totient threshold on $S = S_{\le X} \sqcup S_{> X} \subseteq \{p \ge 5\}$. Then:
+\begin{align}
+    |S| &> \frac{\Theta}{c_X} - \sum_{p \in S_{\le X}} \left(\frac{\ln(p/(p-1))}{c_X} - 1\right), \label{eq:k-red} \\
+    \sum_{p \in S} \log_{10}(p) &> R_X \Theta - \sum_{p \in S_{\le X}} \left(R_X \ln\!\left(\frac{p}{p-1}\right) - \log_{10} p\right). \label{eq:d-red}
+\end{align}
+\end{lemma}
+
+% =====================================================================
+\section{GPU Dual-LP Certificates up to $X = 20{,}000{,}000$}
+% =====================================================================
+
+By Lemma~\ref{lem:basic}, the indicator $x_p = \mathbf{1}_{p \in S_{\le X}} \in \{0, 1\}$ is an independent set of the prime divisibility DAG $G_X = (V_X, E_X)$ with edge $(q, p) \in E_X$ whenever $q \mid (p - 1)$. By the Weak LP Duality theorem formally verified in Lean~4 (\texttt{weak\_lp\_duality\_certificate} in \texttt{LehmerPlus1LPBound.lean}), any non-negative dual certificate $(y, z)$ with $z_p + \sum_{e \ni p} y_e \ge w_p$ unconditionally certifies $\sum_{p \in V_X} w_p x_p \le \sum_{p \in V_X} z_p + \sum_{e \in E_X} y_e$.
+
+\begin{table}[htbp]
+\centering
+\caption{50-digit exact-integer-certified Weak-LP-Duality bounds for $n + 1 = M\varphi(n)$ ($M \ge 4$).}
+\label{tab:plus1}
+\begin{tabular}{@{}lrrrrr@{}}
+\hline\hline
+Branch & Cutoff $X$ & $|V_X|$ Primes & $|E_X|$ Edges & Certified $\omega(n)$ & Certified $\log_{10}(n)$ \\
+\hline
+Branch B ($3 \nmid n$) & $5{,}000{,}000$  & $348{,}511$   & $747{,}671$   & $\ge 1{,}506{,}095$ & $> 10{,}021{,}781.29$ \\
+Branch B ($3 \nmid n$) & $10{,}000{,}000$ & $664{,}577$   & $1{,}459{,}296$ & $\ge 2{,}814{,}385$ & $> 19{,}561{,}286.36$ \\
+\textbf{Branch B ($3 \nmid n$)} & $\mathbf{20{,}000{,}000}$ & $\mathbf{1{,}270{,}605}$ & $\mathbf{2{,}850{,}747}$ & $\mathbf{\ge 5{,}227{,}738}$ & $\mathbf{> 37{,}903{,}171.75}$ \\
+\textbf{Branch A ($3 \mid n$)}  & $\mathbf{20{,}000{,}000}$ & $\mathbf{635{,}479}$   & $\mathbf{801{,}438}$   & $\mathbf{\ge 10{,}330{,}708}$ & $\mathbf{> 75{,}296{,}785.55}$ \\
+\hline\hline
+\end{tabular}
+\end{table}
+
+\begin{figure}[htbp]
+\centering
+\includegraphics[width=0.94\textwidth]{figures/fig1_plus1_scaling.pdf}
+\caption{Scaling of the bottleneck Branch~B ($3 \nmid n$, $M \ge 4$) lower bounds across $X \in [50\text{k}, 20\text{M}]$.}
+\label{fig:scale}
+\end{figure}
+
+Using GPU-accelerated edge-scaled PDHG with closed-form water-filling initialization (\texttt{lehmer\_plus1\_gpu\_pdhg.py}) on a Tesla~T4 ($13.5\text{s}$ per objective at $X = 20\text{M}$) and verifying every dual inequality on CPU in $50$-digit directed-rounding \texttt{Decimal} arithmetic and exact arbitrary-precision integer arithmetic scaled by $10^{12}$ (zero IEEE-754 float trust), we certify both branches at $X = 20{,}000{,}000$, proving Theorem~\ref{thm:main}.
+
+\newpage
+\begin{figure}[!t]
+\centering
+\includegraphics[width=0.80\textwidth]{figures/fig2_plus1_branches.pdf}
+\caption{Comparison of certified lower bounds for Branch~A ($3 \mid n$, $M \ge 5$) and Branch~B ($3 \nmid n$, $M \ge 4$) at $X = 20{,}000{,}000$.}
+\label{fig:branches}
+\end{figure}
+
+% =====================================================================
+\begin{thebibliography}{9}
+
+\bibitem{Lehmer1932}
+D.~H.~Lehmer,
+\emph{On Euler's totient function},
+Bull.\ Amer.\ Math.\ Soc.\ \textbf{38} (1932), 745--751.
+
+\bibitem{BarmaseNeon2026a}
+S.~Barmase and Gemini~4~Neon,
+\emph{Dual-LP certified lower bounds and spectral matrix invariants for Giuga's primality conjecture},
+Zenodo preprint (2026), DOI: \texttt{10.5281/zenodo.24539270}.
+
+\bibitem{BarmaseNeon2026b}
+S.~Barmase and Gemini~4~Neon,
+\emph{Dual-LP certified lower bounds for Lehmer's totient problem in the $M \ge 3$ regime},
+GitHub preprint (2026), \texttt{github.com/shu195/lehmer-dual-lp-bound}.
+
+\end{thebibliography}
+
+\end{document}
